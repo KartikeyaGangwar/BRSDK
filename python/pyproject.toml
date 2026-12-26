@@ -250,6 +250,7 @@ ignore_missing_imports = true
 [tool.pytest.ini_options]
 # Restrict test discovery to the tests/ directory; prevents accidental
 # collection of example notebooks or documentation code snippets.
+pythonpath = ["src"]
 testpaths = ["tests"]
 
 # Verbose output by default — scientific contributors prefer explicit pass/fail.

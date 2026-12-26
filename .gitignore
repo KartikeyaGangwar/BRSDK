@@ -28,3 +28,9 @@ venv/
 # Build and Release Artefacts
 *.zip
 dist/
+
+# Sync markers, caches, and personal notes
+.stfolder/
+.pytest_cache/
+*.egg-info/
+HINGLISH_*.md

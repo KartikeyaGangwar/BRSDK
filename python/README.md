@@ -11,13 +11,11 @@ Official Python SDK for loading, inspecting, and analysing
 
 ## Overview
 
-BRSDK records high-frequency (up to 2 000 Hz) deterministic soft-body vehicle telemetry from [BeamNG.drive](https://www.beamng.com) to bridge the **Simulation-to-Real (Sim2Real)** transfer gap. This Python library parses, validates, and structures those recordings for machine learning, offline reinforcement learning, and numerical analysis:
+BRSDK records configurable soft-body vehicle telemetry in-engine (default `100 Hz` via `updateGFX`, bounded by simulation/render frame rate alongside BeamNG's 2,000 Hz physics step) from [BeamNG.drive](https://www.beamng.com) to support vehicle dynamics and **Simulation-to-Real (Sim2Real)** research. This Python library parses, validates, and structures those recordings:
 
-- **`brsdk.load()`** — dataset loading with Pydantic V2 schema and sidecar validation
-- **Sim2Real Ready** — Apache Arrow and DLPack zero-copy tensor export for PyTorch and Minari (offline RL)
-- **Polars-Native** — vectorized columnar computation without memory copying
-- **Typed** — `mypy --strict` compliance with `py.typed` marker
-- **Extensible** — reader and exporter protocols supporting custom storage formats
+- **`brsdk.load()`** — dataset loading with Pydantic V2 schema and `_session.json` sidecar validation (handling sandboxed Vehicle Lua sentinels like `"unavailable_from_vehicle_lua"`)
+- **Polars & Arrow-Native** — loads CSV telemetry directly into an immutable `Dataset` backed by `polars.DataFrame` and Apache Arrow (`to_arrow()`) without defensive cloning
+- **Typed & Tested** — strict Pydantic V2 models (`SessionMetadata`), `py.typed` marker, and `pytest` unit test suite (`17/17` passing)
 
 ## Requirements
 
@@ -25,7 +23,7 @@ BRSDK records high-frequency (up to 2 000 Hz) deterministic soft-body vehicle te
 |------------|----------------|--------|
 | Python     | 3.10           | SPEC 0 three-year window |
 | Polars     | 1.0.0          | Compute engine (Arrow-backed) |
-| PyArrow    | 16.0.0         | Raw memory layer; DLPack bridge |
+| PyArrow    | 16.0.0         | Zero-copy Apache Arrow memory layer |
 | Pydantic   | 2.5.0          | Metadata boundary validation |
 
 ## Installation
@@ -82,10 +80,9 @@ The SDK coordinates I/O, schema validation, and columnar data structures:
 ```
 brsdk.load()
     │
-    ├─ brsdk.io          — DataReader protocol implementations (CSV, Arrow IPC, …)
-    ├─ brsdk.metadata    — Pydantic V2 models for session.json
-    ├─ brsdk.core        — Dataset class (thin Polars + metadata bind)
-    └─ brsdk.accessors   — .ml.*  and  .viz.*  namespace extensions
+    ├─ brsdk.io          — CSV DataReader implementation & _session.json resolution
+    ├─ brsdk.metadata    — Pydantic V2 models (SessionMetadata)
+    └─ brsdk.core        — Immutable Dataset class (Polars DataFrame + metadata bind)
 ```
 
 Polars is the canonical in-memory format per

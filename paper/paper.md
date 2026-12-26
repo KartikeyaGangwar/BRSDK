@@ -29,7 +29,7 @@ A persistent challenge in robotics, autonomous vehicle engineering, and reinforc
 
 BeamNG.drive and the research environment BeamNG.tech provide a soft-body dynamics physics engine that resolves vehicle components as spring-mass lattices at 2,000 Hz [@BeamNG:2020]. This mechanical fidelity enables realistic modeling of tire contact patch deformation, chassis torsion, and non-linear suspension dynamics. However, capturing these high-frequency states without degrading the real-time simulation loop presents significant engineering hurdles.
 
-The BeamNG Research SDK (`BRSDK`) is an open-source, dual-runtime framework engineered to extract, serialize, validate, and analyze deterministic vehicle physics from BeamNG to accelerate Sim2Real research. It operates directly within the 2,000 Hz sandboxed Vehicle Lua Virtual Machine (VM) using pre-allocated memory buffers to eliminate dynamic memory allocations in the physics callback, preventing garbage collection latency spikes from degrading simulation determinism. Downstream, `BRSDK` pairs each telemetry recording with an RFC 8259 JSON metadata sidecar and provides a typed Python library (`brsdk`) backed by Apache Arrow columnar memory and the Polars query engine [@Arrow:2024; @Vink:2024].
+The BeamNG Research SDK (`BRSDK`) is an open-source, dual-runtime framework engineered to extract, serialize, validate, and analyze structured vehicle telemetry from BeamNG. It executes directly inside the sandboxed Vehicle Lua Virtual Machine (VM) during `updateGFX` (at configurable `LOG_HZ`, defaulting to 100 Hz while the underlying physics engine integrates at 2,000 Hz) using pre-bound layout closures and a reused flat row buffer (`rowBuf`) with buffered VFS flushing to minimize per-frame Lua table churn. Downstream, `BRSDK` pairs each telemetry CSV recording with an RFC 8259 `_session.json` metadata sidecar and provides a typed Python library (`brsdk`) backed by Pydantic V2 validation, Apache Arrow columnar memory, and the Polars query engine [@Arrow:2024; @Vink:2024].
 
 # Statement of need
 
@@ -39,9 +39,9 @@ Furthermore, existing tools lack unified provenance metadata. Telemetry files fr
 
 `BRSDK` addresses these challenges by providing:
 
-1. **Zero dynamic heap allocations** during real-time data extraction in Lua, preserving physics determinism, consistent sample timing, and sub-millisecond physical fidelity.
-2. **Standardized metadata sidecars** (`session.json`) capturing vehicle configuration parameters, environment variables, and simulation provenance necessary for reproducible Sim2Real model evaluation.
-3. **A typed Python scientific library** implementing Pydantic V2 schema validation and Apache Arrow / Polars columnar structures for direct zero-copy integration with numerical workflows and machine learning frameworks.
+1. **Low-overhead in-engine extraction** inside the Vehicle Lua VM via pre-bound closure arrays (`layoutFns`), reused row buffer slots (`rowBuf`), and periodic buffered disk flushes (`FLUSH_EVERY_ROWS = 50`).
+2. **Standardized metadata sidecars** (`_session.json`) capturing vehicle configuration parameters, `log_hz`, `physics_rate`, and simulation provenance necessary for reproducible offline analysis.
+3. **A typed Python scientific library (`brsdk`)** implementing Pydantic V2 schema validation (`SessionMetadata`) and immutable Polars / Apache Arrow `Dataset` containers (`to_arrow()`).
 
 # State of the field
 
@@ -50,7 +50,7 @@ Researchers developing autonomous driving and vehicle control systems have tradi
 - **CARLA** [@Dosovitskiy:2017] and **AirSim** [@Shah:2018] provide extensive sensor suites and urban environments, but rely primarily on simplified rigid-body vehicle dynamics (such as PhysX). These engines do not model structural chassis compliance, tire thermal degradation, or component deformation under handling limits, inducing substantial Sim2Real domain shift when transferring controllers to physical platforms.
 - **BeamNG-py** provides a Python interface for orchestrating scenarios and interacting with BeamNG.tech via TCP network sockets. However, transferring telemetry over inter-process network sockets introduces latency and bandwidth constraints that limit extraction frequencies to lower rates (typically 10–50 Hz). This subsampling discards transient high-frequency dynamics such as wheel hop, ABS pressure modulation, and suspension damping velocities, which are vital for training controllers intended for physical deployment.
 
-`BRSDK` addresses high-frequency telemetry extraction by operating directly within the vehicle simulation thread. Rather than replacing client-server scenario orchestrators, `BRSDK` functions as an in-engine instrumentation layer: it extracts state natively within the Vehicle VM at 2,000 Hz and writes buffered records directly to the local filesystem, avoiding socket transmission overhead and preserving the physical phenomena required for Sim2Real generalization.
+`BRSDK` addresses in-engine telemetry extraction by operating directly within the Vehicle Lua VM. Rather than replacing client-server scenario orchestrators such as BeamNG-py, `BRSDK` functions as a lightweight in-engine instrumentation layer: it queries domain state natively via decoupled modules at configurable rates (`LOG_HZ = 100` Hz default in `updateGFX`, bounded by `min(LOG_HZ, fps)`) and writes buffered CSV records alongside provenance metadata directly to the local filesystem via BeamNG's Virtual File System (VFS).
 
 # Software design
 
@@ -61,29 +61,28 @@ The architecture of `BRSDK` is split across two execution environments: the high
 In BeamNG, execution is isolated across two distinct virtual machines: the Game Engine (GE) VM and the Vehicle VM. The Vehicle VM executes within the 2,000 Hz physics loop but is strictly sandboxed from game engine APIs (e.g., world level names or rendering states). `BRSDK` orchestrates collection across these runtimes:
 
 1. **Bootstrap Phase**: A Game Engine extension (`telemetryLoggerGE.lua`) boots during mod mounting, monitors vehicle spawning, and injects the vehicle extension (`telemetryLogger.lua`) into the Vehicle VM via `queueLuaCommand`.
-2. **Decoupled Modular Architecture**: Signal extraction is partitioned into isolated domain modules (`kinematics`, `orientation`, `driverInputs`, `powertrain`, `thermals`, `suspension`, `wheels`, `damage`, and `environment`). Each module pre-allocates static state buffers during initialization.
-3. **Signal Registry and Layout Engine**: Modules register metadata (signal name, unit, physical type, category) with a central `Registry`. The `Layout Engine` orders these signals into pre-compiled closure arrays for $O(1)$ row evaluation during `updateGFX`.
-4. **Pre-Allocated Buffer Serialization**: Dynamic string concatenations and table instantiations (`{}`) are eliminated in the collection callback. Values are formatted directly into pre-allocated memory buffers flushed periodically to disk, avoiding garbage collection pauses.
+2. **Decoupled Modular Architecture**: Signal extraction is partitioned into isolated domain modules (`kinematics`, `orientation`, `driverInputs`, `powertrain`, `thermals`, `suspension`, `wheels`, `damage`, and `environment`) plus `metadata`.
+3. **Signal Registry and Layout Engine**: Modules register metadata (signal name, unit, physical type, category) with a central `Registry`. The `Layout Engine` orders these signals into pre-bound closure arrays (`layoutFns`) evaluated once per logging interval in `updateGFX`.
+4. **Reused Row Buffer & Buffered VFS Flushes**: Field strings are accumulated into a reused `rowBuf` table indexed by `rowBufN` (cleared without recreating the table) and flushed via `logFile:flush()` every `FLUSH_EVERY_ROWS` rows.
 
-As illustrated in \autoref{fig:architecture}, signal collection is decoupled across the real-time simulation thread and the analytical Python environment.
+As illustrated in \autoref{fig:architecture}, signal collection is decoupled across the in-engine Vehicle VM and the analytical Python environment.
 
-![BRSDK dual-runtime architecture and high-frequency telemetry data flow.\label{fig:architecture}](architecture.svg){ width=95% }
+![BRSDK dual-runtime architecture and telemetry data flow.\label{fig:architecture}](architecture.svg){ width=95% }
 
 ## Python Scientific SDK (`brsdk`)
 
 The Python SDK (`python/src/brsdk`) reads, validates, and models the exported telemetry datasets:
 
-- **Immutability & Columnar Representation**: Built in accordance with RFC-0001, the `Dataset` class serves as a container binding a `polars.DataFrame` to a validated `SessionMetadata` model. Polars utilizes Apache Arrow columnar memory internally, enabling multi-threaded queries and zero-copy data exchange with NumPy [@Harris:2020] and PyTorch tensors via DLPack for neural network training.
-- **Metadata Validation and Schemas**: Sidecar JSON files are parsed through Pydantic V2 models (`SessionMetadata`, `SimulationMetadata`, `VehicleMetadata`, `SDKMetadata`) [@Pydantic:2024]. Fields inaccessible from the sandboxed Vehicle Lua VM (such as map identifiers or global engine versions) are handled through explicit sentinels (`"unavailable_from_vehicle_lua"`), ensuring schema validation without rejecting valid experimental sessions.
+- **Immutability & Columnar Representation**: Built in accordance with RFC-0001, the `Dataset` class uses `__slots__` and binds an immutable `polars.DataFrame` (without `df.clone()`) to a validated `SessionMetadata` model. Polars utilizes Apache Arrow columnar memory internally, supporting multi-threaded queries and `.to_arrow()` export for downstream numerical workflows.
+- **Metadata Validation and Schemas**: Sidecar JSON files are parsed through Pydantic V2 (`SessionMetadata`) [@Pydantic:2024]. Fields inaccessible from the sandboxed Vehicle Lua VM (such as map identifiers or global engine versions) are handled through explicit sentinels (`"unavailable_from_vehicle_lua"`), ensuring schema validation without rejecting valid experimental sessions.
 
 # Research impact statement
 
-`BRSDK` provides reproducible data infrastructure for research in vehicle dynamics, tire friction estimation, and autonomous control, specifically targeting Sim2Real transfer:
+`BRSDK` provides reproducible telemetry data infrastructure for vehicle dynamics and system identification workflows:
 
-- **Sim2Real Machine Learning & Offline RL**: Facilitates the export of continuous, sub-millisecond state-transition trajectories into Minari and PyTorch formats. By capturing real physics phenomena (such as tire slip energy and damper response rates) that conventional simulators smooth away, policies trained on `BRSDK` datasets maintain stability under real-world physical deployment.
-- **Empirical Validation**: Evaluated across continuous BeamNG simulation sessions exceeding 490,000 samples across 86 continuous physical signals per session without memory growth and with consistent sub-millisecond recording intervals.
-- **Non-Linear System Identification**: Enables extraction of suspension compression velocities and dynamic tire slip energy profiles that are inaccessible through default simulation telemetry interfaces, facilitating the identification of non-linear vehicle parameters.
-- **Reproducible Data Sharing**: By pairing raw signal arrays with immutable `session.json` sidecars capturing vehicle geometry, mass properties, and simulator builds, datasets generated via `BRSDK` meet Open Science standards for archival and benchmark publishing.
+- **Verified Python Ingestion & Validation**: The `brsdk` SDK passes all 17 unit tests covering real Vehicle-VM `_session.json` sidecars, sentinel handling, and error paths, and ingests `50,000 x 47` CSV telemetry sessions into Polars/Apache Arrow in ~`113 ms` (~`443k rows/s`).
+- **Modular Vehicle Instrumentation**: Enables structured extraction of wheel loads, suspension compression/velocity signals, kinematics, orientation, thermals, and powertrain signals alongside deterministic layout ordering (`legacy_csv`).
+- **Reproducible Data Sharing**: By pairing CSV signal arrays with validated `_session.json` sidecars capturing vehicle configuration, `log_hz`, and `physics_rate`, datasets generated via `BRSDK` establish provenance metadata for archival and benchmark publishing.
 
 # AI usage disclosure
 
