@@ -20,4 +20,4 @@ Called once when the vehicle spawns or resets. Pre-allocate all state tables her
 Called immediately after `initialize()`. Use this to invoke `registry.add` for every signal your module tracks.
 
 ### `M.update(dt, elapsed_since_last_log)`
-Called every graphics frame (`updateGFX`). Use this to query BeamNG's C++ APIs (e.g., `obj:getVelocity()`, `electrics.values`) and update your pre-allocated state table. **Do not create new tables or strings in this function.**
+Called on logging intervals from `updateGFX(dt)`. Use this to query BeamNG's C++ APIs (e.g., `obj:getVelocity()`, `electrics.values`) and update your pre-allocated state table. **Avoid allocating per-frame tables in this function.**

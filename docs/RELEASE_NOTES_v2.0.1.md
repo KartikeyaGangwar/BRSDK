@@ -1,17 +1,17 @@
 # BeamNG Research SDK (BRSDK) v2.0.1
 
-**BRSDK (BeamNG Research SDK)** is an open-source, dual-runtime computational framework engineered to bridge the **Simulation-to-Real (Sim2Real)** reality gap in autonomous driving, vehicle dynamics, and reinforcement learning within **BeamNG.drive** and **BeamNG.tech**.
+**BRSDK (BeamNG Research SDK)** is an open-source, dual-runtime computational framework engineered to support vehicle dynamics, system identification, and **Simulation-to-Real (Sim2Real)** research within **BeamNG.drive** and **BeamNG.tech**.
 
-Operating directly inside BeamNG's **2,000 Hz Vehicle Lua physics thread** with zero dynamic heap allocations on the hot path, BRSDK exports continuous ground-truth physical state trajectories (tire slip breakaway energy, suspension travel/velocities, wheel loads, and chassis compliance) paired with deterministic RFC 8259 provenance metadata sidecars. Downstream, the `brsdk` Python SDK provides Apache Arrow columnar memory, Polars query acceleration, and zero-copy DLPack interchange for PyTorch and Minari (offline RL).
+Operating directly inside BeamNG's sandboxed **Vehicle Lua VM** during `updateGFX` (default `100 Hz` configurable via `LOG_HZ`, bounded by `min(LOG_HZ, fps)` alongside BeamNG's `2,000 Hz` soft-body physics solver), BRSDK uses pre-bound closures (`layoutFns`), a reused row buffer (`rowBuf`), and buffered VFS flushes (`FLUSH_EVERY_ROWS = 50`) to export structured telemetry paired with RFC 8259 `*_session.json` provenance metadata sidecars. Downstream, the `brsdk` Python SDK provides Pydantic V2 validation (`SessionMetadata`) and immutable Polars DataFrames backed by Apache Arrow columnar memory (`to_arrow()`).
 
 ---
 
 ## Key Capabilities
 
-- **2,000 Hz Soft-Body In-Engine Telemetry**: Samples high-frequency vehicle dynamics directly from the soft-body spring-mass physics solver to resolve sub-millisecond transient dynamics critical for Sim2Real policy transfer.
-- **Zero-Allocation Memory Architecture**: Pre-allocated serialization buffers and closure evaluations eliminate dynamic Lua heap allocations during logging, preserving deterministic simulation stepping with zero garbage collection (GC) frame drops.
-- **RFC 8259 Provenance Metadata Sidecars**: Every dataset includes an automated `session.json` sidecar capturing physics step rates, engine timestamps, vehicle configurations, and environment parameters.
-- **Columnar Scientific Python SDK (`brsdk`)**: Backed by Apache Arrow columnar memory and Polars query acceleration, featuring strict Pydantic V2 schema validation and zero-copy DLPack tensor export to PyTorch and Minari for offline reinforcement learning.
+- **In-Engine Soft-Body Telemetry (`updateGFX`)**: Queries vehicle dynamics directly inside the Vehicle Lua VM (9 sensor domains plus `metadata`) without external socket roundtrips.
+- **Reused Row Buffer & Pre-Bound Closures**: Pre-bound `layoutFns` closures, a reused `rowBuf` table, and periodic `FLUSH_EVERY_ROWS = 50` VFS disk flushes minimize per-frame Lua table churn.
+- **RFC 8259 Provenance Metadata Sidecars**: Every dataset includes an automated `*_session.json` sidecar capturing `log_hz`, `physics_rate`, vehicle configurations, and `"unavailable_from_vehicle_lua"` sandbox sentinels.
+- **Columnar Scientific Python SDK (`brsdk`)**: Validates sidecars with Pydantic V2 (`SessionMetadata`) and loads telemetry into immutable Polars DataFrames backed by Apache Arrow (`to_arrow()`, verified at `50,000 x 47` rows in ~113 ms with `17/17` tests passing). *(PyTorch/Minari integration hooks are listed in extras as planned downstream adapters.)*
 
 ---
 
@@ -48,15 +48,13 @@ pip install -e .
 ```python
 import brsdk
 
-# Load dataset with strict session.json sidecar validation
+# Load dataset with strict *_session.json sidecar validation
 dataset = brsdk.load("telemetry.csv")
 
-# Access zero-copy Polars DataFrame
-df = dataset.to_polars()
+# Access immutable Polars DataFrame and Apache Arrow representation
+df = dataset.dataframe
 print(df.head())
-
-# Export zero-copy tensors for PyTorch / Minari offline RL
-tensors = dataset.to_torch()
+arrow_table = df.to_arrow()
 ```
 
 ---

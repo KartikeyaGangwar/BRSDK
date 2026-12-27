@@ -2,7 +2,7 @@
 
 This document provides a field-level specification of the BRSDK `v2.0.0` telemetry dataset schema, defaulting to the `legacy_csv` layout.
 
-BRSDK operates primarily as a read-only bridge to the 2000Hz Vehicle Lua physics engine. The exact list of signals exported depends on your layout engine profile, but the core engine behaviors and nullability rules apply universally.
+BRSDK operates as a read-only bridge inside BeamNG's sandboxed Vehicle Lua VM (`updateGFX` at configurable `LOG_HZ`, default `100 Hz`, while BeamNG integrates soft-body physics at `2,000 Hz`). The exact list of signals exported depends on your layout engine profile, but the core engine behaviors and nullability rules apply universally.
 
 ## Core Kinematics (`kinematics`)
 
@@ -79,4 +79,4 @@ BRSDK operates primarily as a read-only bridge to the 2000Hz Vehicle Lua physics
 | `wheelX_suspension_velocity`| `suspension` | Computed | m/s | **Yes** | Computed via `(travel - prev_travel) / elapsed`. Because it mathematically relies on `suspension_travel`, it will be legitimately blank if `suspension_travel` is blank. |
 
 ---
-*Engine Internals: BRSDK propagates `nil` values directly from the BeamNG physics thread without synthesizing proxy values for missing vehicle sensor nodes.*
+*Engine Internals: BRSDK propagates `nil` values directly from the BeamNG Vehicle Lua APIs without synthesizing proxy values for missing vehicle sensor nodes.*

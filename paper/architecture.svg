@@ -117,12 +117,12 @@
      y="106"
      font-size="13px"
      fill="#c9d1d9"
-     id="text10">• Zero-allocation collection on hot path</text><text
+     id="text10">• Reused rowBuf &amp; pre-bound closures</text><text
      x="878"
      y="126"
      font-size="13px"
      fill="#c9d1d9"
-     id="text11">• Preallocated CSV String Buffers</text><text
+     id="text11">• Reused CSV Row Buffer (rowBuf)</text><text
      x="878"
      y="146"
      font-size="13px"
@@ -166,7 +166,7 @@
      font-weight="bold"
      fill="#8957e5"
      letter-spacing="1"
-     id="text14">VEHICLE LUA VM (2000Hz Sandboxed)</text><!-- Group C --><rect
+     id="text14">VEHICLE LUA VM (updateGFX; 2000Hz Physics)</text><!-- Group C --><rect
      x="229.26819"
      y="676.34497"
      width="740"
@@ -718,7 +718,7 @@
          id="text65"
          style="-inkscape-font-specification:'Inter, Segoe UI, sans-serif, Semi-Bold';font-family:Inter, 'Segoe UI', sans-serif;font-weight:600;font-style:normal;font-stretch:normal;font-variant:normal;font-size:12px;font-variant-ligatures:normal;font-variant-caps:normal;font-variant-numeric:normal;font-variant-east-asian:normal"><tspan
            sodipodi:role="line"
-           id="tspan2">Preallocated CSV Row Buffer (Near-zero allocations)</tspan></text></g><!-- Group C --><g
+           id="tspan2">Reused CSV Row Buffer (rowBuf; minimal churn)</tspan></text></g><!-- Group C --><g
        transform="translate(400,680)"
        id="g67"><rect
          width="400"
@@ -763,7 +763,7 @@
          x="165"
          y="16"
          font-family="'JetBrains Mono', monospace"
-         id="text68">session.json</text></g></g><!-- Legend --><g
+         id="text68">*_session.json</text></g></g><!-- Legend --><g
      transform="matrix(0.89650523,0,0,0.86696955,1003.5394,670.71844)"
      id="g75"><rect
        width="210"

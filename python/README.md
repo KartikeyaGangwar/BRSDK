@@ -57,7 +57,7 @@ uv add "brsdk[ml]"
 ```python
 import brsdk
 
-# Load a session — automatically discovers the paired session.json sidecar
+# Load a session — automatically discovers the paired *_session.json sidecar
 dataset = brsdk.load("telemetry_20240801_143022.csv")
 
 # Inspect structured metadata (fully typed, Pydantic-validated)

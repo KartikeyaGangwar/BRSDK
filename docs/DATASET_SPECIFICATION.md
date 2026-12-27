@@ -9,16 +9,19 @@ BRSDK produces datasets intended for offline machine learning, system identifica
 - **Null Values**: Represented as empty strings (`,,`).
 
 ## Session Metadata Sidecar
-For every `telemetry_XXX.csv` generated, a sibling `telemetry_XXX_session.json` file is produced. This file contains metadata strictly necessary for dataset reproduction.
+For every `telemetry_<vehicleID>_<timestamp>.csv` generated, a sibling `telemetry_<vehicleID>_<timestamp>_session.json` (`*_session.json`) file is produced. This file contains RFC 8259 metadata strictly necessary for dataset reproduction (including `unavailable_from_vehicle_lua` sentinels where Vehicle Lua sandbox APIs are restricted).
 
 ### Example Sidecar
 ```json
 {
   "sdk_version": "2.0.0",
+  "logger_version": "2.0.0",
+  "schema_version": "2",
   "log_hz": 100,
+  "physics_rate": 2000,
   "wheel_count": 4,
-  "beamng_version": "0.32.1",
-  "map_name": "gridmap_v2",
+  "beamng_version": "unavailable_from_vehicle_lua",
+  "map_name": "unavailable_from_vehicle_lua",
   "vehicle_name": "bastion"
 }
 ```

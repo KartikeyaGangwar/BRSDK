@@ -71,7 +71,7 @@
      id="text7"
      style="fill:#808080;stroke-width:1.14247"
      transform="scale(0.96886475,1.0321358)">BeamNG Research SDK</text>
-  <text
+    <text
      x="62.050438"
      y="218.86964"
      font-size="16px"
@@ -80,7 +80,7 @@
      style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:18.4631px;font-family:Inter, 'Segoe UI', sans-serif;-inkscape-font-specification:'Inter, Segoe UI, sans-serif, Normal';font-variant-ligatures:normal;font-variant-caps:normal;font-variant-numeric:normal;font-variant-east-asian:normal;fill:#808080;stroke-width:1.15394"
      transform="scale(0.9322669,1.0726542)"><tspan
        sodipodi:role="line"
-       id="tspan1">Near-zero dynamic allocations during telemetry collection </tspan><tspan
+       id="tspan1">Deterministic in-engine telemetry extraction </tspan><tspan
        sodipodi:role="line"
        id="tspan2">for</tspan></text>
   <text

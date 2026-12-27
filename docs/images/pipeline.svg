@@ -94,7 +94,7 @@
      id="text8"
      style="-inkscape-font-specification:'Inter, Segoe UI, sans-serif, Normal';font-family:Inter, 'Segoe UI', sans-serif;font-weight:normal;font-style:normal;font-stretch:normal;font-variant:normal;font-size:12px;font-variant-ligatures:normal;font-variant-caps:normal;font-variant-numeric:normal;font-variant-east-asian:normal;fill:#c9d1d9"><tspan
        sodipodi:role="line"
-       id="tspan1">• Near-zero Allocation</tspan></text><text
+       id="tspan1">• Reused rowBuf</tspan></text><text
      x="1400"
      y="82"
      font-size="12"
@@ -277,7 +277,7 @@
      id="text20"
      style="-inkscape-font-specification:'Sans, Normal';font-family:Sans;font-weight:normal;font-style:normal;font-stretch:normal;font-variant:normal;font-size:10px;font-variant-ligatures:normal;font-variant-caps:normal;font-variant-numeric:normal;font-variant-east-asian:normal;text-anchor:middle;fill:#8957e5"><tspan
        sodipodi:role="line"
-       id="tspan2">Near-zero GC</tspan></text><!-- Arrow 2 --><line
+       id="tspan2">rowBuf Reuse</tspan></text><!-- Arrow 2 --><line
      x1="452"
      y1="230"
      x2="476"
@@ -350,7 +350,7 @@
        font-family="'JetBrains Mono', monospace"
        fill="#3FB950"
        text-anchor="middle"
-       id="text25">session.json</text></g><!-- Arrow 3 --><line
+       id="text25">*_session.json</text></g><!-- Arrow 3 --><line
      x1="676"
      y1="230"
      x2="700"

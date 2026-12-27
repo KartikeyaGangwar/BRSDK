@@ -1,6 +1,6 @@
 {
   "title": "BeamNG Research SDK (BRSDK): High-Frequency In-Engine Telemetry Framework and Scientific Python SDK for Sim2Real Autonomous Vehicle Research",
-  "description": "<p><strong>BRSDK (BeamNG Research SDK)</strong> is an open-source, dual-runtime computational framework engineered to bridge the Simulation-to-Real (Sim2Real) reality gap in autonomous driving, vehicle dynamics, and reinforcement learning within BeamNG.drive and BeamNG.tech.</p>\n<h3>Core Capabilities</h3>\n<ul>\n<li><strong>2,000 Hz Soft-Body In-Engine Telemetry:</strong> Operates directly inside the sandboxed Vehicle Lua Virtual Machine with zero dynamic heap allocations on the hot path, capturing continuous ground-truth physical states (sub-millisecond transient dynamics, tire slip breakaway energy, suspension travel &amp; damper velocities, wheel loads, and chassis compliance).</li>\n<li><strong>RFC 8259 Provenance Metadata Sidecars:</strong> Emits deterministic per-run metadata sidecars recording engine clocks, physics steps, vehicle config hashes, and run manifests.</li>\n<li><strong>Scientific Python SDK (<code>brsdk</code>):</strong> Backed by Apache Arrow columnar memory and Polars query acceleration, featuring strict Pydantic V2 schema validation and zero-copy DLPack interchange with PyTorch and Minari (offline reinforcement learning).</li>\n</ul>\n<h3>Release v2.0.1 Highlights</h3>\n<ul>\n<li>Author metadata formally synchronized to <strong>Kartikeya Gangwar</strong> (<a href=\"https://orcid.org/0009-0009-1973-7532\">ORCID: 0009-0009-1973-7532</a>).</li>\n<li>Automated Zenodo metadata integration sidecar (<code>.zenodo.json</code>).</li>\n<li>Package distribution metadata and citation compliance updates.</li>\n</ul>",
+  "description": "<p><strong>BRSDK (BeamNG Research SDK)</strong> is an open-source, dual-runtime computational framework engineered to support vehicle dynamics, system identification, and Simulation-to-Real (Sim2Real) research within BeamNG.drive and BeamNG.tech.</p>\n<h3>Core Capabilities</h3>\n<ul>\n<li><strong>In-Engine Soft-Body Telemetry (<code>updateGFX</code>):</strong> Executes directly inside the sandboxed Vehicle Lua Virtual Machine at configurable <code>LOG_HZ</code> (default 100 Hz, bounded by <code>min(LOG_HZ, fps)</code> alongside BeamNG's 2,000 Hz soft-body physics solver), using pre-bound closure arrays (<code>layoutFns</code>), a reused flat row buffer (<code>rowBuf</code>), and buffered VFS flushes (<code>FLUSH_EVERY_ROWS = 50</code>).</li>\n<li><strong>RFC 8259 Provenance Metadata Sidecars:</strong> Emits paired <code>*_session.json</code> metadata sidecars recording <code>log_hz</code>, <code>physics_rate</code>, vehicle config paths, and sandbox sentinel provenance (<code>\"unavailable_from_vehicle_lua\"</code>).</li>\n<li><strong>Scientific Python SDK (<code>brsdk</code>):</strong> Validates sidecars with Pydantic V2 (<code>SessionMetadata</code>) and loads CSV telemetry into immutable Polars DataFrames backed by Apache Arrow columnar memory (<code>to_arrow()</code>).</li>\n</ul>\n<h3>Release v2.0.1 Highlights</h3>\n<ul>\n<li>Author metadata formally synchronized to <strong>Kartikeya Gangwar</strong> (<a href=\"https://orcid.org/0009-0009-1973-7532\">ORCID: 0009-0009-1973-7532</a>).</li>\n<li>Automated Zenodo metadata integration sidecar (<code>.zenodo.json</code>).</li>\n<li>Package distribution metadata and citation compliance updates.</li>\n</ul>",
   "creators": [
     {
       "name": "Gangwar, Kartikeya",
@@ -17,8 +17,8 @@
     "Telemetry",
     "Physics Simulation",
     "Apache Arrow",
-    "PyTorch",
-    "Offline RL",
+    "Polars",
+    "Pydantic",
     "Lua",
     "Python SDK"
   ],

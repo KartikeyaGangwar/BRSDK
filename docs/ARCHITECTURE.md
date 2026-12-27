@@ -1,11 +1,11 @@
 # BRSDK Architecture
 
-The BeamNG Research SDK (BRSDK) employs an orthogonal, module-based architecture designed specifically to achieve near-zero allocation data extraction within the high-frequency BeamNG Vehicle Lua physics thread.
+The BeamNG Research SDK (BRSDK) employs an orthogonal, module-based architecture designed for low-overhead, deterministic data extraction inside the sandboxed BeamNG Vehicle Lua VM (`updateGFX`, defaulting to `100 Hz` bounded by `min(LOG_HZ, fps)`, while BeamNG integrates soft-body physics at `2,000 Hz`).
 
 ## Core Philosophy
-1. **Near-zero Allocation on the Hot Path**: The 2000Hz physics thread must not trigger the Lua Garbage Collector. All tables, buffers, and state dictionaries are pre-allocated during initialization. The `collectRow` loop contains strictly `O(1)` operations and bypasses closure creation or table concatenation.
-2. **Orthogonality**: Telemetry signals are isolated into domain-specific modules (e.g., `kinematics`, `powertrain`). Modules do not communicate with each other.
-3. **Decoupled Layout**: The core logger relies entirely on the `Layout Engine` to dictate the order of exported signals, enabling backward compatibility and schema elasticity.
+1. **Reused Row Buffer & Pre-Bound Closures**: To minimize Lua Garbage Collector churn during `updateGFX` logging, module state tables, pre-bound layout getter closures (`layoutFns`), and the flat `rowBuf` table (`rowBufN`) are reused across iterations, with periodic VFS flushes (`FLUSH_EVERY_ROWS = 50`).
+2. **Orthogonality**: Telemetry signals are isolated into 9 domain-specific modules (`kinematics`, `orientation`, `driverInputs`, `powertrain`, `thermals`, `wheels`, `suspension`, `damage`, `environment`) plus `metadata`. Modules do not communicate with each other.
+3. **Decoupled Layout**: The core logger relies entirely on the `Layout Engine` (`legacy_csv` default) to dictate the order of exported signals, enabling backward compatibility and schema elasticity.
 
 ## System Components
 
@@ -13,7 +13,7 @@ The BeamNG Research SDK (BRSDK) employs an orthogonal, module-based architecture
 The logger is the system orchestrator. It performs three primary duties:
 - Hooks into the `updateGFX` BeamNG callback.
 - Triggers all modules to `update()` their internal state.
-- Iterates over an array of pre-cached getter closures (provided by the Layout Engine), writes the results into a pre-allocated array buffer, and flushes the buffer to disk.
+- Iterates over the pre-bound `layoutFns` getter closure array (provided by the Layout Engine), writes formatted strings into the reused `rowBuf` array, and flushes to disk every `FLUSH_EVERY_ROWS` rows (`50` by default).
 
 ### 2. Domain Modules (`brsdk/modules/*`)
 Each module represents a discrete physical domain. See the [API Reference](API_REFERENCE.md) for module structure.

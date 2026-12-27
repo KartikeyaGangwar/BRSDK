@@ -55,7 +55,7 @@ Top-level metadata container for the recording session:
 - `sdk` (*SDKMetadata*): SDK and logger version information.
 - `simulation` (*SimulationMetadata*): Simulation environment details (`log_hz`, `physics_rate`, `map_name`, `beamng_version`).
 - `vehicle` (*VehicleMetadata*): Vehicle parameters (`vehicle_name`, `wheel_count`, `vehicle_config`, `vehicle_id`).
-- `raw` (*dict[str, Any]*): Complete unmodified dictionary from `session.json`.
+- `raw` (*dict[str, Any]*): Complete unmodified dictionary from `*_session.json`.
 
 Convenience properties on `SessionMetadata`:
 - `session.sdk_version`: Semantic version string.

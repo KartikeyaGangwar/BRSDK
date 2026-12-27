@@ -9,14 +9,14 @@ datasets produced by the **BeamNG Research SDK (BRSDK)**.
 
 ## What is BRSDK?
 
-BRSDK records high-frequency (up to 2 000 Hz) deterministic soft-body vehicle telemetry from [BeamNG.drive](https://www.beamng.com) to bridge the **Simulation-to-Real (Sim2Real)** gap in autonomous vehicle engineering and reinforcement learning. Each recording consists of:
+BRSDK records configurable soft-body vehicle telemetry in-engine (default `100 Hz` via `updateGFX`, bounded by `min(LOG_HZ, fps)` alongside BeamNG's 2,000 Hz physics step) from [BeamNG.drive](https://www.beamng.com) to support vehicle dynamics and **Simulation-to-Real (Sim2Real)** research. Each recording consists of:
 
 - A **telemetry CSV** containing timestamped signal columns (continuous velocities,
   wheel speeds, suspension travel and compression velocity, tire slip energy, etc.)
 - A **session JSON sidecar** (`*_session.json`) containing validated metadata
-  (vehicle model, wheelbase, mass distribution, simulation clock, BRSDK version, etc.)
+  (`vehicle_name`, `vehicle_config`, `log_hz`, `physics_rate`, `sdk_version`, and sandboxed Vehicle Lua sentinels)
 
-This Python SDK parses, validates, and structures these recordings for machine learning (PyTorch, Minari offline RL) and numerical analysis.
+This Python SDK parses, validates (`SessionMetadata` via Pydantic V2), and structures these recordings into immutable Polars / Apache Arrow `Dataset` objects (`17/17` unit tests passing). *(Optional PyTorch/Minari integration hooks are listed in extras as planned downstream adapters.)*
 
 ---
 
@@ -38,9 +38,9 @@ import brsdk
 
 dataset = brsdk.load("telemetry_20240801_143022.csv")
 
-# Strongly typed metadata from session.json
+# Strongly typed metadata from *_session.json
 print(dataset.session.vehicle_name)  # "Ibishu Pessima"
-print(dataset.session.log_hz)         # 100
+print(dataset.session.log_hz)        # 100
 
 # Polars DataFrame — native columnar computation
 df = dataset.dataframe
@@ -56,33 +56,14 @@ print(f"High-velocity frames count: {len(fast_frames)}")
 ## Architecture
 
 ```
-┌─────────────────────────────────────────────────────────┐
-│                     brsdk.load()                         │
-│                                                          │
-│  ┌──────────────┐   ┌──────────────────────────────┐    │
-│  │  brsdk.io    │   │  brsdk.metadata              │    │
-│  │  DataReader  │   │  Pydantic V2 SessionMetadata │    │
-│  │  Protocol    │   │  (strict validation)         │    │
-│  └──────┬───────┘   └───────────────┬──────────────┘    │
-│         │                           │                    │
-│         └──────────┬────────────────┘                    │
-│                    ▼                                     │
-│          ┌──────────────────┐                            │
-│          │  brsdk.core      │                            │
-│          │  Dataset         │                            │
-│          │  (Polars + meta) │                            │
-│          └──────┬───────────┘                            │
-│                 │                                        │
-│        ┌────────┴────────┐                               │
-│        ▼                 ▼                               │
-│  brsdk.accessors   brsdk.accessors                       │
-│  .ml.*             .viz.*                                │
-└─────────────────────────────────────────────────────────┘
+brsdk.load()
+    │
+    ├─ brsdk.io          — CSV DataReader implementation & _session.json resolution
+    ├─ brsdk.metadata    — Pydantic V2 models (SessionMetadata)
+    └─ brsdk.core        — Immutable Dataset class (Polars DataFrame + metadata bind)
 ```
 
-Dependency direction is strictly one-way:
-`metadata` and `io` are independent of each other and of `accessors`.
-`accessors` depends on `core` only — never on `io` or `metadata` directly.
+Dependency direction is strictly one-way (`io` and `metadata` are independent; `core` binds them without defensive DataFrame cloning).
 
 ---
 
@@ -96,10 +77,10 @@ Key decisions:
 | Decision | Choice | Reason |
 |----------|--------|--------|
 | Compute engine | Polars | Arrow-backed; lazy evaluation; no GIL contention |
-| Memory format | Apache Arrow | Zero-copy bridge to PyTorch via DLPack |
-| Metadata validation | Pydantic V2 | Compiled validation core; strict mode parsing |
-| ML export | DLPack | Framework-agnostic zero-copy tensor interchange |
-| Offline RL | Minari | Modern standard; successor to D4RL |
+| Memory format | Apache Arrow | Columnar memory layer (`to_arrow()`), planned zero-copy bridge to PyTorch |
+| Metadata validation | Pydantic V2 | Compiled validation core; strict mode parsing (`*_session.json`) |
+| ML export (planned) | DLPack | Framework-agnostic zero-copy tensor interchange (`brsdk[ml]` extra) |
+| Offline RL (planned) | Minari | Modern standard; successor to D4RL (`brsdk[ml]` extra) |
 
 ---
 
